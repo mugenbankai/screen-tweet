@@ -34,7 +34,8 @@ const cachedFonts = [
 export async function renderTweetPng({ url, theme = 'dark', format = 'card' }) {
   const tweetId = extractTweetId(url);
   if (!tweetId) {
-    const err = new Error('Lien Twitter/X invalide. Exemple attendu : https://x.com/user/status/123456789');
+    const preview = String(url || '').slice(0, 100);
+    const err = new Error(`Lien Twitter/X invalide (reçu: "${preview}"). Exemple attendu : https://x.com/user/status/123456789`);
     err.statusCode = 400;
     throw err;
   }

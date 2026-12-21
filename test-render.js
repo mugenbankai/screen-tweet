@@ -9,6 +9,7 @@ import { renderTweetPng } from './api/render.js';
 
 // 1. Unit tests for URL extraction
 assert.equal(extractTweetId('https://x.com/vercel/status/1780994417488028027?s=20'), '1780994417488028027');
+assert.equal(extractTweetId('https%3A%2F%2Fx.com%2Fvercel%2Fstatus%2F1780994417488028027%3Fs%3D20'), '1780994417488028027');
 assert.equal(extractTweetId('https://twitter.com/jack/status/20'), '20');
 assert.equal(extractTweetId('https://twitter.com/OpenAI/status/1758202290583269738'), '1758202290583269738');
 assert.equal(extractTweetId('not-a-url'), null);
