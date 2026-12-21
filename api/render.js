@@ -153,7 +153,10 @@ export default async function handler(req, res) {
 
     res.setHeader('Content-Type', 'image/png');
     res.setHeader('Content-Disposition', 'inline; filename="tweet-card.png"');
-    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+    res.setHeader(
+      'Cache-Control',
+      process.env.API_KEY ? 'private, no-store' : 'public, s-maxage=3600, stale-while-revalidate=86400'
+    );
     return res.status(200).send(pngBuffer);
   } catch (err) {
     const status = err.statusCode || 500;
