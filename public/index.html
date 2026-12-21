@@ -69,17 +69,6 @@
       cursor: pointer;
     }
     button:disabled { opacity: 0.6; cursor: wait; }
-    .endpoint-box {
-      margin-top: 18px;
-      padding: 12px;
-      border-radius: 12px;
-      background: #0b1120;
-      border: 1px solid var(--border);
-      font-family: ui-monospace, monospace;
-      font-size: 12px;
-      word-break: break-all;
-      color: #7dd3fc;
-    }
     .preview {
       display: flex;
       flex-direction: column;
@@ -133,11 +122,11 @@
         <option value="landscape">Paysage 16:9 (1200×675)</option>
       </select>
 
+      <label for="apiKey">Clé secrète (si activée sur Vercel)</label>
+      <input id="apiKey" type="password" placeholder="Laisse vide si aucune clé configurée" />
+
       <button id="generate">Générer l’image</button>
       <div id="error" class="error"></div>
-
-      <label>URL pour Apple Raccourcis (GET)</label>
-      <div id="endpoint" class="endpoint-box"></div>
     </div>
 
     <div class="card preview" id="preview">
@@ -149,10 +138,15 @@
     const urlInput = document.getElementById('url');
     const themeSelect = document.getElementById('theme');
     const formatSelect = document.getElementById('format');
+    const apiKeyInput = document.getElementById('apiKey');
     const btn = document.getElementById('generate');
     const preview = document.getElementById('preview');
     const errorEl = document.getElementById('error');
-    const endpointEl = document.getElementById('endpoint');
+
+    apiKeyInput.value = localStorage.getItem('tweet_card_api_key') || '';
+    apiKeyInput.addEventListener('input', () => {
+      localStorage.setItem('tweet_card_api_key', apiKeyInput.value.trim());
+    });
 
     function buildApiUrl() {
       const params = new URLSearchParams({
@@ -163,21 +157,17 @@
       return `${window.location.origin}/api/render?${params.toString()}`;
     }
 
-    function updateEndpointPreview() {
-      endpointEl.textContent = `${window.location.origin}/api/render?url=[LIEN_TWEET]&theme=${themeSelect.value}&format=${formatSelect.value}`;
-    }
-
-    themeSelect.addEventListener('change', updateEndpointPreview);
-    formatSelect.addEventListener('change', updateEndpointPreview);
-    updateEndpointPreview();
-
     btn.addEventListener('click', async () => {
       errorEl.textContent = '';
       btn.disabled = true;
       btn.textContent = 'Génération en cours...';
       try {
         const apiUrl = buildApiUrl();
-        const res = await fetch(apiUrl);
+        const headers = {};
+        if (apiKeyInput.value.trim()) {
+          headers['x-api-key'] = apiKeyInput.value.trim();
+        }
+        const res = await fetch(apiUrl, { headers });
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
           throw new Error(data.error || `Erreur HTTP ${res.status}`);

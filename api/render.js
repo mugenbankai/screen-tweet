@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import satori from 'satori';
 import { Resvg } from '@resvg/resvg-js';
 import { extractTweetId, fetchTweet, fetchImageAsDataUri } from '../lib/tweet.js';
@@ -94,8 +95,23 @@ export async function renderTweetPng({ url, theme = 'dark', format = 'card' }) {
   return resvg.render().asPng();
 }
 
+function isAuthorized(req) {
+  const expected = process.env.API_KEY;
+  if (!expected) return true;
+
+  const provided = req.headers?.['x-api-key'] || req.query?.key || '';
+  if (typeof provided !== 'string' || provided.length !== expected.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
+}
+
 export default async function handler(req, res) {
   try {
+    if (!isAuthorized(req)) {
+      return res.status(401).json({ error: 'Accès refusé : clé API manquante ou invalide.' });
+    }
+
     let url = req.query?.url;
     let theme = req.query?.theme;
     let format = req.query?.format;
