@@ -43,8 +43,16 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Serve public/index.html
-  const filePath = path.join(publicDir, reqUrl.pathname === '/' ? 'index.html' : reqUrl.pathname);
+  // Serve local.html in local dev if present, otherwise public/index.html
+  if (reqUrl.pathname === '/') {
+    const localHtml = path.join(process.cwd(), 'local.html');
+    const target = fs.existsSync(localHtml) ? localHtml : path.join(publicDir, 'index.html');
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    fs.createReadStream(target).pipe(res);
+    return;
+  }
+
+  const filePath = path.join(publicDir, reqUrl.pathname);
   if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     fs.createReadStream(filePath).pipe(res);

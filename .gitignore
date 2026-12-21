@@ -2,3 +2,4 @@ node_modules/
 .vercel/
 preview.png
 .env
+local.html
