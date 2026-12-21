@@ -115,11 +115,11 @@ export async function renderTweetPng({ url, theme = 'dark', format = 'card' }) {
 }
 
 function isAuthorized(req) {
-  const expected = process.env.API_KEY;
+  const expected = (process.env.API_KEY || '').trim();
   if (!expected) return true;
 
-  const provided = req.headers?.['x-api-key'] || req.query?.key || '';
-  if (typeof provided !== 'string' || provided.length !== expected.length) {
+  const provided = String(req.headers?.['x-api-key'] || req.query?.key || '').trim();
+  if (provided.length !== expected.length) {
     return false;
   }
   return crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
