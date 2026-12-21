@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/render.js": {
+      "includeFiles": "assets/fonts/**",
+      "maxDuration": 15
+    }
+  }
+}

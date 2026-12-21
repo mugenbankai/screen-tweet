@@ -1,0 +1,103 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import satori from 'satori';
+import { Resvg } from '@resvg/resvg-js';
+import { extractTweetId, fetchTweet, fetchImageAsDataUri } from '../lib/tweet.js';
+import { buildTweetCardElement, FORMATS, THEMES } from '../lib/design.js';
+
+const fontsDir = path.join(process.cwd(), 'assets', 'fonts');
+const cachedFonts = [
+  {
+    name: 'Inter',
+    data: fs.readFileSync(path.join(fontsDir, 'Inter-Regular.woff')),
+    weight: 400,
+    style: 'normal',
+  },
+  {
+    name: 'Inter',
+    data: fs.readFileSync(path.join(fontsDir, 'Inter-SemiBold.woff')),
+    weight: 600,
+    style: 'normal',
+  },
+  {
+    name: 'Inter',
+    data: fs.readFileSync(path.join(fontsDir, 'Inter-Bold.woff')),
+    weight: 700,
+    style: 'normal',
+  },
+];
+
+/**
+ * Generates a PNG Buffer for a given tweet URL/ID, theme, and format.
+ */
+export async function renderTweetPng({ url, theme = 'dark', format = 'card' }) {
+  const tweetId = extractTweetId(url);
+  if (!tweetId) {
+    const err = new Error('Lien Twitter/X invalide. Exemple attendu : https://x.com/user/status/123456789');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const formatKey = FORMATS[format] ? format : 'card';
+  const themeKey = THEMES[theme] ? theme : 'dark';
+  const { width, height } = FORMATS[formatKey];
+
+  const tweet = await fetchTweet(tweetId);
+  const [avatarDataUri, mediaDataUri] = await Promise.all([
+    fetchImageAsDataUri(tweet.avatarUrl),
+    fetchImageAsDataUri(tweet.mediaUrl),
+  ]);
+
+  const element = buildTweetCardElement(
+    { ...tweet, avatarDataUri, mediaDataUri },
+    { themeKey, formatKey }
+  );
+
+  const satoriOptions = {
+    width,
+    fonts: cachedFonts,
+  };
+  if (height) {
+    satoriOptions.height = height;
+  }
+
+  const svg = await satori(element, satoriOptions);
+
+  const resvg = new Resvg(svg, {
+    fitTo: { mode: 'width', value: width },
+  });
+
+  return resvg.render().asPng();
+}
+
+export default async function handler(req, res) {
+  try {
+    let url = req.query?.url;
+    let theme = req.query?.theme;
+    let format = req.query?.format;
+
+    if (req.method === 'POST' && req.body) {
+      const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+      url = body.url || url;
+      theme = body.theme || theme;
+      format = body.format || format;
+    }
+
+    if (!url) {
+      return res.status(400).json({
+        error: 'Paramètre "url" manquant.',
+        usage: '/api/render?url=https://x.com/.../status/...&theme=midnight&format=portrait',
+      });
+    }
+
+    const pngBuffer = await renderTweetPng({ url, theme, format });
+
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Content-Disposition', 'inline; filename="tweet-card.png"');
+    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+    return res.status(200).send(pngBuffer);
+  } catch (err) {
+    const status = err.statusCode || 500;
+    return res.status(status).json({ error: err.message || 'Erreur interne.' });
+  }
+}

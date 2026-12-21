@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tweet Card Studio — X vers Image Fixe</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090d16;
+      --panel: #111827;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f9fafb;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 32px 16px;
+    }
+    .container {
+      width: 100%;
+      max-width: 960px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 780px) {
+      .container { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+    }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    p.sub { margin: 0 0 20px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+    input, select {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #0b1120;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    button {
+      margin-top: 18px;
+      width: 100%;
+      padding: 13px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #031525;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    .endpoint-box {
+      margin-top: 18px;
+      padding: 12px;
+      border-radius: 12px;
+      background: #0b1120;
+      border: 1px solid var(--border);
+      font-family: ui-monospace, monospace;
+      font-size: 12px;
+      word-break: break-all;
+      color: #7dd3fc;
+    }
+    .preview {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 420px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .preview img {
+      max-width: 100%;
+    }
+    .download-btn {
+      margin-top: 14px;
+      display: inline-block;
+      padding: 10px 18px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .error { color: #f87171; font-size: 14px; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Tweet Card Studio</h1>
+      <p class="sub">Transforme n’importe quel lien X/Twitter en image PNG aux dimensions fixes, prête pour ton Raccourci iPhone.</p>
+
+      <label for="url">Lien du tweet (X / Twitter)</label>
+      <input id="url" type="url" placeholder="https://x.com/..." value="https://x.com/elonmusk/status/1800000000000000000" />
+
+      <label for="theme">Thème du design</label>
+      <select id="theme">
+        <option value="dark">Dark (Noir pur)</option>
+        <option value="midnight">Midnight (Sombre élégant)</option>
+        <option value="light">Light (Éditorial clair)</option>
+        <option value="ocean">Ocean (Bleu profond)</option>
+        <option value="sunset">Sunset (Dégradé chaud)</option>
+      </select>
+
+      <label for="format">Dimensions</label>
+      <select id="format">
+        <option value="card">Carte serrée (contour uniquement)</option>
+        <option value="portrait">Portrait 4:5 (1080×1350)</option>
+        <option value="story">Story iPhone 9:16 (1080×1920)</option>
+        <option value="square">Carré 1:1 (1080×1080)</option>
+        <option value="landscape">Paysage 16:9 (1200×675)</option>
+      </select>
+
+      <button id="generate">Générer l’image</button>
+      <div id="error" class="error"></div>
+
+      <label>URL pour Apple Raccourcis (GET)</label>
+      <div id="endpoint" class="endpoint-box"></div>
+    </div>
+
+    <div class="card preview" id="preview">
+      <span>Entre un lien de tweet et clique sur « Générer l’image ».</span>
+    </div>
+  </div>
+
+  <script>
+    const urlInput = document.getElementById('url');
+    const themeSelect = document.getElementById('theme');
+    const formatSelect = document.getElementById('format');
+    const btn = document.getElementById('generate');
+    const preview = document.getElementById('preview');
+    const errorEl = document.getElementById('error');
+    const endpointEl = document.getElementById('endpoint');
+
+    function buildApiUrl() {
+      const params = new URLSearchParams({
+        url: urlInput.value.trim(),
+        theme: themeSelect.value,
+        format: formatSelect.value,
+      });
+      return `${window.location.origin}/api/render?${params.toString()}`;
+    }
+
+    function updateEndpointPreview() {
+      endpointEl.textContent = `${window.location.origin}/api/render?url=[LIEN_TWEET]&theme=${themeSelect.value}&format=${formatSelect.value}`;
+    }
+
+    themeSelect.addEventListener('change', updateEndpointPreview);
+    formatSelect.addEventListener('change', updateEndpointPreview);
+    updateEndpointPreview();
+
+    btn.addEventListener('click', async () => {
+      errorEl.textContent = '';
+      btn.disabled = true;
+      btn.textContent = 'Génération en cours...';
+      try {
+        const apiUrl = buildApiUrl();
+        const res = await fetch(apiUrl);
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || `Erreur HTTP ${res.status}`);
+        }
+        const blob = await res.blob();
+        const imgUrl = URL.createObjectURL(blob);
+        preview.innerHTML = `
+          <img src="${imgUrl}" alt="Aperçu du tweet" />
+          <a class="download-btn" href="${imgUrl}" download="tweet-card.png">Télécharger le PNG</a>
+        `;
+      } catch (err) {
+        errorEl.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Générer l’image';
+      }
+    });
+  </script>
+</body>
+</html>
