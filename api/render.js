@@ -48,20 +48,44 @@ export async function renderTweetPng({ url, theme = 'dark', format = 'card' }) {
     fetchImageAsDataUri(tweet.mediaUrl),
   ]);
 
-  const element = buildTweetCardElement(
-    { ...tweet, avatarDataUri, mediaDataUri },
-    { themeKey, formatKey }
-  );
+  const isCard = formatKey === 'card';
+  let svg;
 
-  const satoriOptions = {
-    width,
-    fonts: cachedFonts,
-  };
-  if (height) {
-    satoriOptions.height = height;
+  if (isCard) {
+    // Pass 1: measure exact card height on a transparent 2400px canvas
+    const measureEl = buildTweetCardElement(
+      { ...tweet, avatarDataUri, mediaDataUri },
+      { themeKey, formatKey, transparentOuter: true }
+    );
+    const measureSvg = await satori(measureEl, {
+      width,
+      height: 2400,
+      fonts: cachedFonts,
+    });
+    const bbox = new Resvg(measureSvg).getBBox();
+    const exactHeight = Math.max(240, Math.ceil((bbox?.y || 0) + (bbox?.height || 600)));
+
+    // Pass 2: render with exact adaptive height and solid/gradient theme background
+    const finalEl = buildTweetCardElement(
+      { ...tweet, avatarDataUri, mediaDataUri },
+      { themeKey, formatKey, exactHeight }
+    );
+    svg = await satori(finalEl, {
+      width,
+      height: exactHeight,
+      fonts: cachedFonts,
+    });
+  } else {
+    const element = buildTweetCardElement(
+      { ...tweet, avatarDataUri, mediaDataUri },
+      { themeKey, formatKey }
+    );
+    svg = await satori(element, {
+      width,
+      height,
+      fonts: cachedFonts,
+    });
   }
-
-  const svg = await satori(element, satoriOptions);
 
   const resvg = new Resvg(svg, {
     fitTo: { mode: 'width', value: width },
