@@ -122,9 +122,6 @@
         <option value="landscape">Paysage 16:9 (1200×675)</option>
       </select>
 
-      <label for="apiKey">Clé secrète (si activée sur Vercel)</label>
-      <input id="apiKey" type="password" placeholder="Laisse vide si aucune clé configurée" />
-
       <button id="generate">Générer l’image</button>
       <div id="error" class="error"></div>
     </div>
@@ -138,15 +135,9 @@
     const urlInput = document.getElementById('url');
     const themeSelect = document.getElementById('theme');
     const formatSelect = document.getElementById('format');
-    const apiKeyInput = document.getElementById('apiKey');
     const btn = document.getElementById('generate');
     const preview = document.getElementById('preview');
     const errorEl = document.getElementById('error');
-
-    apiKeyInput.value = localStorage.getItem('tweet_card_api_key') || '';
-    apiKeyInput.addEventListener('input', () => {
-      localStorage.setItem('tweet_card_api_key', apiKeyInput.value.trim());
-    });
 
     function buildApiUrl() {
       const params = new URLSearchParams({
@@ -163,11 +154,7 @@
       btn.textContent = 'Génération en cours...';
       try {
         const apiUrl = buildApiUrl();
-        const headers = {};
-        if (apiKeyInput.value.trim()) {
-          headers['x-api-key'] = apiKeyInput.value.trim();
-        }
-        const res = await fetch(apiUrl, { headers });
+        const res = await fetch(apiUrl);
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
           throw new Error(data.error || `Erreur HTTP ${res.status}`);
