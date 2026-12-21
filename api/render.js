@@ -5,6 +5,7 @@ import satori from 'satori';
 import { Resvg } from '@resvg/resvg-js';
 import { extractTweetId, fetchTweet, fetchImageAsDataUri } from '../lib/tweet.js';
 import { buildTweetCardElement, FORMATS, THEMES } from '../lib/design.js';
+import { loadAdditionalAsset } from '../lib/emoji.js';
 
 const fontsDir = path.join(process.cwd(), 'assets', 'fonts');
 const cachedFonts = [
@@ -45,47 +46,64 @@ export async function renderTweetPng({ url, theme = 'dark', format = 'card' }) {
   const { width, height } = FORMATS[formatKey];
 
   const tweet = await fetchTweet(tweetId);
-  const [avatarDataUri, mediaDataUri] = await Promise.all([
+  const [avatarDataUri, mediaDataUris, quoteAvatarDataUri, quoteMediaDataUris] = await Promise.all([
     fetchImageAsDataUri(tweet.avatarUrl),
-    fetchImageAsDataUri(tweet.mediaUrl),
+    Promise.all((tweet.media || []).map((m) => fetchImageAsDataUri(m.url))),
+    fetchImageAsDataUri(tweet.quote?.avatarUrl || null),
+    Promise.all((tweet.quote?.media || []).map((m) => fetchImageAsDataUri(m.url))),
   ]);
+
+  const enrichedTweet = {
+    ...tweet,
+    avatarDataUri,
+    mediaItems: (tweet.media || []).map((m, i) => ({ ...m, dataUri: mediaDataUris[i] })),
+    quote: tweet.quote
+      ? {
+          ...tweet.quote,
+          avatarDataUri: quoteAvatarDataUri,
+          mediaItems: (tweet.quote.media || []).map((m, i) => ({ ...m, dataUri: quoteMediaDataUris[i] })),
+        }
+      : null,
+  };
 
   const isCard = formatKey === 'card';
   let svg;
 
   if (isCard) {
     // Pass 1: measure exact card height on a transparent 2400px canvas
-    const measureEl = buildTweetCardElement(
-      { ...tweet, avatarDataUri, mediaDataUri },
-      { themeKey, formatKey, transparentOuter: true }
-    );
+    const measureEl = buildTweetCardElement(enrichedTweet, {
+      themeKey,
+      formatKey,
+      transparentOuter: true,
+    });
     const measureSvg = await satori(measureEl, {
       width,
       height: 2400,
       fonts: cachedFonts,
+      loadAdditionalAsset,
     });
     const bbox = new Resvg(measureSvg).getBBox();
     const exactHeight = Math.max(240, Math.ceil((bbox?.y || 0) + (bbox?.height || 600)));
 
     // Pass 2: render with exact adaptive height and solid/gradient theme background
-    const finalEl = buildTweetCardElement(
-      { ...tweet, avatarDataUri, mediaDataUri },
-      { themeKey, formatKey, exactHeight }
-    );
+    const finalEl = buildTweetCardElement(enrichedTweet, {
+      themeKey,
+      formatKey,
+      exactHeight,
+    });
     svg = await satori(finalEl, {
       width,
       height: exactHeight,
       fonts: cachedFonts,
+      loadAdditionalAsset,
     });
   } else {
-    const element = buildTweetCardElement(
-      { ...tweet, avatarDataUri, mediaDataUri },
-      { themeKey, formatKey }
-    );
+    const element = buildTweetCardElement(enrichedTweet, { themeKey, formatKey });
     svg = await satori(element, {
       width,
       height,
       fonts: cachedFonts,
+      loadAdditionalAsset,
     });
   }
 
